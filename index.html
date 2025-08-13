@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Tic Tac Toe (Multiplayer)</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin-top: 50px;
+        }
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-gap: 10px;
+            justify-content: center;
+        }
+        .cell {
+            width: 100px;
+            height: 100px;
+            background-color: #eee;
+            font-size: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .cell.taken {
+            cursor: not-allowed;
+        }
+        #symbol {
+            margin-top: 20px;
+            font-weight: bold;
+        }
+        .error {
+            color: red;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Tic Tac Toe (Multiplayer)</h1>
+    <div class="board" id="board"></div>
+    <p id="symbol">Connecting...</p>
+    <p class="error" id="error"></p>
+
+    <script>
+        const boardEl = document.getElementById("board");
+        const errorEl = document.getElementById("error");
+        const symbolEl = document.getElementById("symbol");
+
+        let mySymbol = "";
+        const socket = new WebSocket(`wss://${window.location.host}/ws`); 
+
+        socket.onopen = () => {
+            console.log("Connected to server");
+        };
+
+        socket.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+
+            if (data.type === "assign_symbol") {
+                mySymbol = data.symbol;
+                symbolEl.innerHTML = `Your symbol: <strong>${mySymbol}</strong>`;
+            }
+
+            if (data.type === "update_board") {
+                updateBoard(data.board);
+                errorEl.textContent = "";
+            }
+
+            if (data.type === "error") {
+                errorEl.textContent = data.message;
+            }
+
+            if (data.type === "info") {
+                symbolEl.innerHTML = data.message;
+            }
+        };
+
+        function updateBoard(board) {
+            boardEl.innerHTML = "";
+            board.forEach((cell, index) => {
+                const cellEl = document.createElement("div");
+                cellEl.classList.add("cell");
+                if (cell !== "") {
+                    cellEl.classList.add("taken");
+                    cellEl.textContent = cell;
+                } else {
+                    cellEl.addEventListener("click", () => handleCellClick(index));
+                }
+                boardEl.appendChild(cellEl);
+            });
+        }
+
+        function handleCellClick(index) {
+            if (mySymbol === "") {
+                errorEl.textContent = "Spectators cannot make moves.";
+                return;
+            }
+
+            socket.send(`${index},${mySymbol}`);
+        }
+    </script>
+</body>
+</html>
